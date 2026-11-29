@@ -1,4 +1,4 @@
-# 迎合度技能 (Compliance Degree Skill) v2
+# 迎合度技能 (Compliance Degree Skill) v3
 
 > ✅ **主入口（2026-11-22 换门牌）：`analyzer-v3.js`** —— 数「可复算的行为证据」，不数词。
 > v2 仍保留，但**已知失真**（英文无词边界 `ok` 命中 token/hook · `行` 命中「执行」· 中文单字虚词 · 无数据时回落历史累计 · 密度公式封顶）。**新装请直接用 v3。**
