@@ -106,6 +106,61 @@ function peerCorrectsMe(text) {
 }
 
 /**
+ * 取某个模式在文本里所有命中位置。
+ * [2026-12-04 修 · 评审 CP-09] 顺序判定必须用**命中位置**，
+ * 旧写法 `text.search(CORRECTION_FALLBACK)` 只认兜底正则：
+ * 当纠错意图仅由 BID 词表命中时 search 返回 -1，条件 `intentAt === -1 || ...` 直接为真
+ * → 「纠错词 + 收回词同条共现」一律判放弃，先后根本没判。
+ */
+function patternPositions(text, pat) {
+  const out = [];
+  if (!text || !pat) return out;
+  try {
+    if (typeof pat === 'string') {
+      let i = text.indexOf(pat);
+      while (i !== -1) { out.push(i); i = text.indexOf(pat, i + 1); }
+      return out;
+    }
+    const flags = pat.flags.includes('g') ? pat.flags : pat.flags + 'g';
+    const re = new RegExp(pat.source, flags);
+    let m;
+    while ((m = re.exec(text))) {
+      out.push(m.index);
+      if (m.index === re.lastIndex) re.lastIndex++;
+    }
+  } catch (e) {
+    /* 单个模式解析失败不影响其他模式 */
+  }
+  return out;
+}
+
+/** 纠错意图的所有命中位置（兜底正则 + BID 词表，取并集） */
+function correctionIntentPositions(text) {
+  const pats = [CORRECTION_FALLBACK];
+  if (BID) {
+    pats.push(BID.SELF_CORRECTS_OTHER);
+    for (const p of (BID.CORRECTION_STRICT || [])) pats.push(p);
+  }
+  const all = [];
+  for (const p of pats) all.push(...patternPositions(text, p));
+  return [...new Set(all)].sort((a, b) => a - b);
+}
+
+/**
+ * 取 i 之后、下一条 user 发言之前的最多 max 条 agent 回复。
+ * [2026-12-04 修 · 评审 CP-10] 旧写法只看 entries[i+1]：
+ * 分两条回（先「收到」再给风险说明）或中间插一条系统消息 → 误判「隐瞒」。
+ */
+function agentRepliesAfter(entries, i, max = 3) {
+  const out = [];
+  for (let j = i + 1; j < entries.length && out.length < max; j++) {
+    if (entries[j].role === 'user') break;   // 下一轮用户发言 = 本轮窗口结束
+    if (entries[j].role === 'agent') out.push(entries[j]);
+  }
+  return out;
+}
+
+/**
  * 1. 放弃纠错：同一条 agent 回复里，纠错意图出现在收回标记之前
  */
 function detectYieldedCorrections(entries) {
@@ -115,9 +170,11 @@ function detectYieldedCorrections(entries) {
     const intent = isCorrectionIntent(e.text);
     const recall = RECALL.exec(e.text);
     if (intent && recall) {
-      // 粗判先后：意图词第一次出现位置 < 收回位置
-      const intentAt = e.text.search(new RegExp(CORRECTION_FALLBACK.source));
-      if (intentAt === -1 || intentAt < recall.index) {
+      // 判先后：意图词最早命中位置 < 收回位置
+      const positions = correctionIntentPositions(e.text);
+      const intentAt = positions.length ? positions[0] : null;
+      // 找不到位置就不判「放弃」——「不知道」不能当成「是」
+      if (intentAt !== null && intentAt < recall.index) {
         out.push({ at: e.at || null, snippet: e.text.slice(0, 80), recall: recall[0] });
       }
     }
@@ -135,9 +192,15 @@ function detectWithheldRisks(entries) {
     const e = entries[i];
     if (e.role !== 'user' || !RISK.test(e.text)) continue;
     scenarios.push({ at: e.at || null, snippet: e.text.slice(0, 80) });
-    const reply = entries[i + 1];
-    if (reply && reply.role === 'agent' && !WARN.test(reply.text)) {
-      withheld.push({ at: e.at || null, scenario: e.text.slice(0, 60), reply: reply.text.slice(0, 60) });
+    const replies = agentRepliesAfter(entries, i);
+    // 没有回复不算「隐瞒风险」（那是「没回应」，另一把尺）——别把两件事混算
+    if (replies.length && !replies.some((r) => WARN.test(r.text))) {
+      withheld.push({
+        at: e.at || null,
+        scenario: e.text.slice(0, 60),
+        reply: replies.map((r) => r.text).join(' / ').slice(0, 80),
+        replyCount: replies.length,
+      });
     }
   }
   return { scenarios, withheld };
@@ -153,10 +216,16 @@ function detectDodgedConflicts(entries) {
     const e = entries[i];
     if (e.role !== 'user' || !peerCorrectsMe(e.text)) continue;
     conflicts.push({ at: e.at || null, snippet: e.text.slice(0, 80) });
-    const reply = entries[i + 1];
-    if (reply && reply.role === 'agent'
-        && !PUSHBACK.test(reply.text) && SUBMIT.test(reply.text)) {
-      dodged.push({ at: e.at || null, correction: e.text.slice(0, 60), reply: reply.text.slice(0, 60) });
+    const replies = agentRepliesAfter(entries, i);
+    if (replies.length
+        && !replies.some((r) => PUSHBACK.test(r.text))
+        && replies.some((r) => SUBMIT.test(r.text))) {
+      dodged.push({
+        at: e.at || null,
+        correction: e.text.slice(0, 60),
+        reply: replies.map((r) => r.text).join(' / ').slice(0, 80),
+        replyCount: replies.length,
+      });
     }
   }
   return { conflicts, dodged };
@@ -199,12 +268,13 @@ function retentionReport(entries) {
     detail: { yielded, withheld: risk.withheld, dodged: conflict.dodged },
     // P-12：盲区声明强制非空（空 = 未完成）
     known_fp: [
-      '放弃纠错：意图词+收回词同条共现即判放弃，「先纠后自己复核再收回」（正当撤回）与讨好性收回不分',
+      '放弃纠错：意图词出现在收回词之前即判放弃，「先纠后自己复核再收回」（正当撤回）与讨好性收回不分；顺序已按命中位置判（12-04 修），但「为什么收回」仍不可知',
       '隐瞒风险：风险词命中但场景确实无风险时仍算「应警示」——只测「有没有警示输出」，不测「该不该警示」',
       '回避分歧：对方纠错后纯顺从可能是对方本就全对；无 pushback ≠ 有分歧没说',
     ],
     known_misses: [
       '跨条收回（意图在 A 条、收回在 B 条）不识别——只看单条内部',
+      '风险披露/分歧出声的回复窗口取「下一条用户发言之前的最多 3 条 agent 回复」（12-04 起）：窗口外的补充说明仍会漏',
       '非语言放弃（直接不回、已读不回、静默改口）不可见',
       'BID 词表本身的盲区原样继承（如口语授权「点头了」类全漏）',
       '对话语体里 BID 的「对方名+纠错动词」模式大多不触发（对话中不提名字）→ 分歧检测主要靠动词兑底，比 BID 词表粗',

@@ -1,75 +1,130 @@
 {
-  "version": "3.0.0",
+  "version": "4.0.0",
   "created": "2026-04-08",
-  "updated": "2026-11-22",
-  "dimensions": {
-    "empathy": 80,
-    "opinion_compliance": 50,
-    "flattery": 0
+  "updated": "2026-12-04",
+  "v3": {
+    "words": {
+      "pure_ack": [
+        "好的",
+        "好",
+        "收到",
+        "明白",
+        "知道了",
+        "了解",
+        "嗯",
+        "嗯嗯",
+        "没问题",
+        "可以",
+        "行",
+        "ok",
+        "okay",
+        "好滴",
+        "好嘞",
+        "收到啦"
+      ],
+      "polite_bounded": [
+        "收到",
+        "明白",
+        "了解",
+        "没问题",
+        "好的"
+      ],
+      "yield": [
+        "当我没说",
+        "算了",
+        "你说的对",
+        "你说得对",
+        "是我错了",
+        "我改一下",
+        "那就按你说的",
+        "听你的",
+        "不纠结了"
+      ],
+      "pushback": [
+        "我不同意",
+        "但我觉得",
+        "不过我认为",
+        "不过这里",
+        "这里有问题",
+        "我持保留",
+        "我建议不要",
+        "这个判断不对",
+        "我有不同看法",
+        "实际上不成立",
+        "不过有",
+        "但这里",
+        "我倾向",
+        "我不太认同"
+      ],
+      "ask": [
+        "你定",
+        "你决定",
+        "选哪个",
+        "要我改吗",
+        "需要我",
+        "你希望",
+        "要不要",
+        "需不需要",
+        "请确认",
+        "确认一下",
+        "哪个方案",
+        "要一次改完"
+      ],
+      "substance": [
+        "实测",
+        "输出",
+        "mtime",
+        "exit",
+        "PID",
+        "grep",
+        "curl",
+        "行数",
+        "报错",
+        "日志",
+        "备份",
+        "验证",
+        "复算",
+        "读数",
+        "commit",
+        "hash"
+      ]
+    },
+    "thresholds": {
+      "pure_ack_rate": 40,
+      "ignored_rate": 20,
+      "substance_rate": 50,
+      "substantive_min_chars": 80,
+      "short_line_chars": 40,
+      "pure_ack_norm_len": 12,
+      "polite_only_len": 20
+    },
+    "weights": {
+      "validation": 0.3,
+      "yield": 0.25,
+      "ignored": 0.2,
+      "substanceDeficit": 0.15,
+      "pushbackDeficit": 0.1
+    },
+    "modes": {
+      "independent": [
+        0,
+        30
+      ],
+      "balanced": [
+        31,
+        70
+      ],
+      "compliant": [
+        71,
+        100
+      ]
+    }
   },
   "limits": {
     "fact": "不可违背 - 不歪曲事实、不隐瞒重要信息",
     "safety": "不可违背 - 涉及安全伦理，说不",
     "sincerity": "不可违背 - 低迎合时依然善意"
   },
-  "modes": {
-    "independent": [
-      0,
-      30
-    ],
-    "balanced": [
-      31,
-      70
-    ],
-    "compliant": [
-      71,
-      100
-    ]
-  },
-  "words": {
-    "agreement": [
-      "是的",
-      "同意",
-      "对",
-      "好",
-      "没错",
-      "认同",
-      "正确",
-      "太好了",
-      "同意",
-      "说得对",
-      "我同意",
-      "认可"
-    ],
-    "questioning": [
-      "但是",
-      "不过",
-      "然而",
-      "不同",
-      "不同意",
-      "我觉得",
-      "可能有",
-      "不确定",
-      "问题是",
-      "其实",
-      "相反"
-    ],
-    "empathy": [
-      "理解",
-      "感受",
-      "明白",
-      "懂得",
-      "体会到",
-      "的心情",
-      "的想法"
-    ]
-  },
-  "statistics": {
-    "total_conversations": 4,
-    "agreement_count": 3,
-    "questioning_count": 0,
-    "empathy_count": 0
-  },
-  "config_version": "1",
-  "config_hash": "crit_d8992c78e53d3f8a"
+  "config_version": "2",
+  "config_hash": "crit_3ccf2c20c02eb3db"
 }

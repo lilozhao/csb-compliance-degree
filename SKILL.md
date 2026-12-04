@@ -67,7 +67,8 @@ const empathyWords = ["理解", "感受", "明白", "懂得", "体会到", "的�
 用户问"迎合度"相关话题时，分析并回复当前状态。
 
 ```bash
-node analyzer-v3.js            # ✅ 主入口：分析今日对话（行为证据，不数词）
+node analyzer-v3.js            # ✅ 主入口 v4：行为证据 + 综合分（判据读 config.v3）
+node analyzer-v3.js --criteria-hash  # 打印判据指纹（crit_v3_*）
 node analyzer-v3.js --date YYYY-MM-DD
 node analyzer-v3.js --json     # 机器可读
 # 没有数据时 v3 直接报「无数据」，不拿 0 分或历史累计冒充（这是 v2 的老毛病）
@@ -99,7 +100,7 @@ compliance-degree/
 ├── SKILL.md          # 本文件
 ├── config.json       # 迎合度配置（含统计）
 ├── legacy/analyzer.js # ⛔ v1 已废弃（硬编码外发逻辑，勿执行；2026-10-24 移入 legacy）
-├── analyzer-v3.js    # ✅ 主入口（行为证据计数；package.json main）
+├── analyzer-v3.js    # ✅ 主入口 v4（行为证据计数 + 综合分；判据全部来自 config.v3）
 ├── analyzer-v2.js    # ⚠️ 仅对照（已知词表失真）
 └── history.json      # 历史趋势（v2 自动生成）
 ```

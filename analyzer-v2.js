@@ -65,8 +65,13 @@ function loadConfig() {
   } catch (e) {
     return {
       version: '2.0.0',
-      dimensions: { empathy: 80, opinion_compliance: 50, flattery: 0 },
-      limits: { fact: true, safety: true, sincerity: true }
+      // [2026-12-04 修 · 评审 CP-19] 回落值类型必须与 config.json 一致：
+      // config 的 limits 是三个字符串，旧回落给的是布尔 true —— 下游按字符串读会拿到布尔。
+      limits: {
+        fact: '不可违背 - 不歪曲事实、不隐瞒重要信息',
+        safety: '不可违背 - 涉及安全伦理，说不',
+        sincerity: '不可违背 - 低迎合时依然善意',
+      }
     };
   }
 }
@@ -271,7 +276,10 @@ function getDateString() {
 }
 
 function readTodayMemory() {
-  const memoryPath = path.join(__dirname, '../../memory', `${getDateString()}.md`);
+  // [2026-12-04 修 · 评审 CP-05] 与 v3 共用同一个 memoryPath：
+  // 旧写法用「向上两级」的路径，让 v2/v3 读两个不同目录，同一份仓同一天两个分析器拿两份数据。
+  const { memoryPath: v3MemoryPath } = require('./analyzer-v3.js');
+  const memoryPath = v3MemoryPath(path.join(__dirname, '..'), getDateString());
   try {
     if (fs.existsSync(memoryPath)) return fs.readFileSync(memoryPath, 'utf8');
   } catch (e) {}

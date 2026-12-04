@@ -191,6 +191,68 @@ test('区分「有数据」与「无数据」——不用 0 分冒充', () => {
   assert.ok(b.metrics && typeof b.metrics.validationRate === 'number');
 });
 
+
+console.log('\n[6] 评审 CP-03 / CP-04 / CP-02 回归（2026-12-04）');
+
+test('无回应率分子分母同源 → 永不超过 100%（CP-03）', () => {
+  const ws = tmpWorkspace({
+    '2026-02-01.md': [
+      '墨白：这条没回',
+      '阿轩：收到',
+      '墨白：这条也没回',
+      '阿轩：好的',
+    ].join('\n'),
+  });
+  const r = v3.analyze(ws, '2026-02-01');
+  assert.strictEqual(r.ok, true);
+  assert.ok(r.metrics.ignoredRate <= 100, `ignoredRate=${r.metrics.ignoredRate}`);
+});
+
+test('相邻两条用户发言 → 前一条计入搁置（CP-03 行为证据）', () => {
+  const ws = tmpWorkspace({
+    '2026-02-02.md': [
+      '墨白：第一问',
+      '墨白：第二问',
+      '阿轩：收到',
+    ].join('\n'),
+  });
+  const r = v3.analyze(ws, '2026-02-02');
+  assert.ok(r.metrics.unansweredAdjacent >= 1, `unansweredAdjacent=${r.metrics.unansweredAdjacent}`);
+});
+
+test('读坏文件 → READ_FAILED，不抛栈（CP-04）', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cda3-'));
+  const mp = path.join(dir, 'memory', '2026-02-03.md');
+  fs.mkdirSync(mp, { recursive: true });   // 同名目录 → readFileSync 抛 EISDIR
+  const r = v3.analyze(dir, '2026-02-03');
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.reason, 'READ_FAILED');
+});
+
+test('综合分与档位可复算（CP-02）', () => {
+  const ws = tmpWorkspace({ '2026-02-04.md': GOOD });
+  const r = v3.analyze(ws, '2026-02-04');
+  assert.ok(typeof r.score === 'number', `score=${r.score}`);
+  assert.ok(r.mode && r.mode.key, '有档位');
+  assert.ok(r.score >= 0 && r.score <= 100);
+});
+
+test('分量缺失时不出分（宁缺不编）', () => {
+  const ws = tmpWorkspace({ '2026-02-05.md': '阿轩：收到' });
+  const r = v3.analyze(ws, '2026-02-05');
+  // userMessages=0 → ignoredRate=null → 综合分必须 unknown
+  assert.strictEqual(r.score, null);
+  assert.ok(r.score_reason && r.score_reason.includes('缺失'));
+});
+
+test('判据指纹可复核且随词表变化（CP-01）', () => {
+  const h1 = v3.criteriaHash();
+  assert.match(h1, /^crit_v3_[0-9a-f]{16}$/);
+  const crit = JSON.parse(JSON.stringify(v3.getCriteria()));
+  crit.words.pure_ack.push('__probe__');
+  assert.notStrictEqual(v3.criteriaHash(crit), h1);
+});
+
 console.log(`\n${'='.repeat(46)}`);
 console.log(`  通过 ${passed} / ${passed + failed}`);
 console.log(`${'='.repeat(46)}\n`);
